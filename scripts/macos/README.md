@@ -58,6 +58,9 @@ The installer asks for:
 - Authorized Workspace (default: `~/Developer`)
 - Runtime API Key (Tunnels Read + Use; hidden input; never paste it into ChatGPT)
 
+If a Keychain credential already exists for the same Tunnel ID, the
+installer offers to reuse it (press Enter) or replace it (enter `n`).
+
 The API key is stored in the current user's macOS Keychain using
 `AfterFirstUnlockThisDeviceOnly`. A stable helper binary is compiled into
 `~/Library/Application Support/Chengxu/keychain-helper` and performs Keychain
