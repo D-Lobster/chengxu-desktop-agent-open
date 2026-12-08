@@ -27,7 +27,7 @@ class BackgroundTaskTests(unittest.TestCase):
 
     def command_for(self, script):
         return subprocess.list2cmdline(
-            [sys.executable, "-u", str(script)]
+            [sys.executable, "-X", "utf8", "-u", str(script)]
         )
 
     def wait_for_status(self, task_id, timeout=15):
