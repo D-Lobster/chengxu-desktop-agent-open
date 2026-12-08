@@ -77,20 +77,31 @@ if ! "$TAILSCALE_BIN" status >/dev/null 2>&1; then
   exit 1
 fi
 
-print
-print "Enter the device-specific DC_AGENT_TOKEN from the matching local-secrets Agent file on the Windows host."
-print "The token is read without echo and stored in macOS Keychain; it is not written to the project."
-read -r -s "AGENT_TOKEN?Agent token: "
-print
-if [[ ${#AGENT_TOKEN} -lt 32 || "$AGENT_TOKEN" == *[^0-9a-fA-F]* ]]; then
-  unset AGENT_TOKEN
-  print -u2 "The device token must contain at least 32 hexadecimal characters."
-  exit 1
+KEYCHAIN_SERVICE="com.dlobster.chengxu.agent.${DEVICE_ID}"
+PROMPT_FOR_TOKEN=1
+if /usr/bin/security find-generic-password -a "$USER" -s "$KEYCHAIN_SERVICE" -w >/dev/null 2>&1; then
+  read -r "REUSE_TOKEN?A Keychain token already exists for $DEVICE_ID. Reuse it? [Y/n]: "
+  if [[ "$REUSE_TOKEN" != "n" && "$REUSE_TOKEN" != "N" ]]; then
+    PROMPT_FOR_TOKEN=0
+    print "Reusing the existing Keychain credential."
+  fi
 fi
 
-KEYCHAIN_SERVICE="com.dlobster.chengxu.agent.${DEVICE_ID}"
-printf '%s' "$AGENT_TOKEN" | swift "$KEYCHAIN_HELPER" store "$KEYCHAIN_SERVICE" "$USER"
-unset AGENT_TOKEN
+if [[ "$PROMPT_FOR_TOKEN" == "1" ]]; then
+  print
+  print "Enter the device-specific DC_AGENT_TOKEN from the matching local-secrets Agent file on the Windows host."
+  print "The token is read without echo and stored in macOS Keychain; it is not written to the project."
+  read -r -s "AGENT_TOKEN?Agent token: "
+  print
+  if [[ ${#AGENT_TOKEN} -lt 32 || "$AGENT_TOKEN" == *[^0-9a-fA-F]* ]]; then
+    unset AGENT_TOKEN
+    print -u2 "The device token must contain at least 32 hexadecimal characters."
+    exit 1
+  fi
+
+  printf '%s' "$AGENT_TOKEN" | swift "$KEYCHAIN_HELPER" store "$KEYCHAIN_SERVICE" "$USER"
+  unset AGENT_TOKEN
+fi
 
 mkdir -p "$CONFIG_DIR" "$LOG_DIR" "$LAUNCH_AGENT_DIR"
 chmod 700 "$CONFIG_DIR" "$LOG_DIR" "$LAUNCH_AGENT_DIR"
