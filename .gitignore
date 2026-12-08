@@ -1,0 +1,48 @@
+# Python
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Build output
+build/
+dist/
+node_modules/
+
+# Local secrets and environment
+**/local-secrets/
+**/local-tokens.cmd
+**/.env
+**/.env.*
+**/*.dpapi
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.key
+
+# Runtime state and workspaces
+**/tunnel-profiles/*
+!**/tunnel-profiles/*.example.yaml
+**/workspace/
+**/workspace-b/
+**/logs/
+**/*.log
+**/*.pid
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/*.tmp
+**/*-runtime.out
+**/*-runtime.err
+
+# Third-party executables
+tools/tunnel-client/
+tools/tunnel-client-*/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# Backups
+**/*.bak
