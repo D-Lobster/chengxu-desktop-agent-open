@@ -1,4 +1,3 @@
-import os
 import subprocess
 import sys
 import tempfile
@@ -129,10 +128,9 @@ class BackgroundTaskTests(unittest.TestCase):
     def test_chinese_log_offsets_preserve_multibyte_characters(self):
         script = self.make_script(
             "unicode_output.py",
-            "print('中文日志' * 80, flush=True)\n",
+            "import sys\nsys.stdout.buffer.write(('中文日志' * 80 + '\\n').encode('utf-8'))\nsys.stdout.buffer.flush()\n",
         )
-        with patch.dict(os.environ, {"PYTHONIOENCODING": "utf-8"}):
-            result = self.manager.start(self.command_for(script), self.root)
+        result = self.manager.start(self.command_for(script), self.root)
         finished = self.wait_for_status(result["task_id"])
         self.assertEqual(finished["status"], "completed")
 
