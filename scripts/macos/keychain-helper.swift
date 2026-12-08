@@ -12,7 +12,7 @@ func fail(_ message: String, _ status: OSStatus? = nil) -> Never {
 
 let arguments = CommandLine.arguments
 guard arguments.count == 4 else {
-    fail("Usage: keychain-helper.swift <store|delete> <service> <account>")
+    fail("Usage: keychain-helper <store|read|delete> <service> <account>")
 }
 
 let action = arguments[1]
@@ -43,6 +43,21 @@ case "store":
         fail("Could not store credential in Keychain", status)
     }
     print("Credential stored in macOS Keychain.")
+
+case "read":
+    var readQuery = query
+    readQuery[kSecReturnData as String] = true
+    readQuery[kSecMatchLimit as String] = kSecMatchLimitOne
+
+    var result: CFTypeRef?
+    let status = SecItemCopyMatching(readQuery as CFDictionary, &result)
+    guard status == errSecSuccess else {
+        fail("Could not read credential from Keychain", status)
+    }
+    guard let secret = result as? Data else {
+        fail("Keychain returned an invalid credential")
+    }
+    FileHandle.standardOutput.write(secret)
 
 case "delete":
     let status = SecItemDelete(query as CFDictionary)

@@ -1,5 +1,6 @@
 #!/bin/zsh
 set -euo pipefail
+umask 077
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
   print -u2 "This installer only supports macOS."
@@ -8,53 +9,66 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+STDIO_SERVER="$REPO_ROOT/02_Development/stdio_server.py"
 KEYCHAIN_HELPER="$SCRIPT_DIR/keychain-helper.swift"
 RUN_SCRIPT="$SCRIPT_DIR/run-agent.sh"
+RUN_STDIO_SCRIPT="$SCRIPT_DIR/run-stdio-server.sh"
 CONFIG_DIR="$HOME/Library/Application Support/Chengxu"
 LOG_DIR="$HOME/Library/Logs/Chengxu"
 LAUNCH_AGENT_DIR="$HOME/Library/LaunchAgents"
+PROFILE_FILE="$CONFIG_DIR/tunnel-client.yaml"
+KEYCHAIN_HELPER_BIN="$CONFIG_DIR/keychain-helper"
+LABEL="com.dlobster.chengxu.tunnel-client"
 
 PYTHON_BIN="$(command -v python3 || true)"
+TUNNEL_CLIENT_BIN="$(command -v tunnel-client || true)"
+SWIFTC_BIN="$(command -v swiftc || true)"
+
 if [[ -z "$PYTHON_BIN" ]]; then
-  print -u2 "Python 3.10+ is required. Install Python 3 before continuing."
+  print -u2 "Python 3.10+ is required."
   exit 1
 fi
 "$PYTHON_BIN" -c 'import sys; assert sys.version_info >= (3, 10), "Python 3.10+ is required"'
 
+if [[ -z "$TUNNEL_CLIENT_BIN" ]] && command -v brew >/dev/null 2>&1; then
+  BREW_PREFIX="$(brew --prefix tunnel-client 2>/dev/null || true)"
+  if [[ -n "$BREW_PREFIX" && -x "$BREW_PREFIX/bin/tunnel-client" ]]; then
+    TUNNEL_CLIENT_BIN="$BREW_PREFIX/bin/tunnel-client"
+  fi
+fi
+if [[ -z "$TUNNEL_CLIENT_BIN" ]]; then
+  print -u2 "OpenAI tunnel-client is not installed."
+  print -u2 "Install it with: brew install openai/tools/tunnel-client"
+  exit 1
+fi
+if [[ ! -f "$STDIO_SERVER" ]]; then
+  print -u2 "Chengxu STDIO server not found: $STDIO_SERVER"
+  exit 1
+fi
 if [[ ! -x /usr/bin/security || ! -x /usr/bin/osascript ]]; then
   print -u2 "Required macOS tools were not found (security / osascript)."
   exit 1
 fi
-if ! command -v swift >/dev/null 2>&1; then
-  print -u2 "Swift is required for secure Keychain setup. Install Xcode Command Line Tools first."
+if [[ -z "$SWIFTC_BIN" ]]; then
+  print -u2 "Swift compiler is required for secure Keychain setup. Install Xcode Command Line Tools first."
   exit 1
 fi
 
-DEFAULT_DEVICE_ID="device-b"
-DEFAULT_WORKSPACE="$HOME/Developer"
+print
+print "Chengxu macOS local MCP setup"
+print "This Mac will run the local STDIO MCP server through its own OpenAI Secure MCP Tunnel."
+print "It does not join the Windows Relay's device list."
+print
 
-read -r "DEVICE_ID?Device ID [$DEFAULT_DEVICE_ID]: "
-DEVICE_ID="${DEVICE_ID:-$DEFAULT_DEVICE_ID}"
-case "$DEVICE_ID" in
-  ""|*[!A-Za-z0-9._-]*)
-    print -u2 "Device ID may contain only letters, numbers, dot, underscore, and hyphen."
-    exit 1
-    ;;
-esac
-
-read -r "SERVER?Relay HTTPS origin (Tailscale Serve URL): "
-if [[ "$SERVER" != https://* ]]; then
-  print -u2 "Use the HTTPS origin exposed by Tailscale Serve, for example https://windows-host.tailnet.ts.net."
-  exit 1
-fi
-"$PYTHON_BIN" - "$SERVER" <<'PY'
+read -r "TUNNEL_ID?Mac Tunnel ID: "
+"$PYTHON_BIN" - "$TUNNEL_ID" <<'PY'
+import re
 import sys
-from urllib.parse import urlsplit
-url = urlsplit(sys.argv[1])
-if url.scheme != "https" or not url.netloc or url.path not in ("", "/") or url.query or url.fragment:
-    raise SystemExit("Relay URL must be a bare HTTPS origin without a path, query, or fragment.")
+if not re.fullmatch(r"tunnel_[a-z0-9]{32}", sys.argv[1]):
+    raise SystemExit("Tunnel ID must match tunnel_<32 lowercase letters or digits>.")
 PY
 
+DEFAULT_WORKSPACE="$HOME/Developer"
 read -r "WORKSPACE?Authorized workspace [$DEFAULT_WORKSPACE]: "
 WORKSPACE="${WORKSPACE:-$DEFAULT_WORKSPACE}"
 WORKSPACE="${WORKSPACE/#\~/$HOME}"
@@ -64,74 +78,99 @@ if [[ ! -d "$WORKSPACE" ]]; then
 fi
 WORKSPACE="$(cd "$WORKSPACE" && pwd -P)"
 
-TAILSCALE_BIN="$(command -v tailscale || true)"
-if [[ -z "$TAILSCALE_BIN" && -x "/Applications/Tailscale.app/Contents/MacOS/Tailscale" ]]; then
-  TAILSCALE_BIN="/Applications/Tailscale.app/Contents/MacOS/Tailscale"
-fi
-if [[ -z "$TAILSCALE_BIN" ]]; then
-  print -u2 "Tailscale is not installed. Install the official macOS app and sign in to the same tailnet as the Windows Relay host."
-  exit 1
-fi
-if ! "$TAILSCALE_BIN" status >/dev/null 2>&1; then
-  print -u2 "Tailscale is not connected. Sign in to the same tailnet as the Windows Relay host, then rerun this installer."
-  exit 1
+mkdir -p "$CONFIG_DIR" "$LOG_DIR" "$LAUNCH_AGENT_DIR"
+chmod 700 "$CONFIG_DIR" "$LOG_DIR" "$LAUNCH_AGENT_DIR"
+
+# Keep one stable Keychain helper path so reinstallations use the same
+# executable identity for credential reads.
+if [[ ! -x "$KEYCHAIN_HELPER_BIN" || "$KEYCHAIN_HELPER" -nt "$KEYCHAIN_HELPER_BIN" ]]; then
+  "$SWIFTC_BIN" -O -o "$KEYCHAIN_HELPER_BIN.tmp" "$KEYCHAIN_HELPER"
+  chmod 700 "$KEYCHAIN_HELPER_BIN.tmp"
+  mv -f "$KEYCHAIN_HELPER_BIN.tmp" "$KEYCHAIN_HELPER_BIN"
 fi
 
-KEYCHAIN_SERVICE="com.dlobster.chengxu.agent.${DEVICE_ID}"
-PROMPT_FOR_TOKEN=1
-if /usr/bin/security find-generic-password -a "$USER" -s "$KEYCHAIN_SERVICE" -w >/dev/null 2>&1; then
-  read -r "REUSE_TOKEN?A Keychain token already exists for $DEVICE_ID. Reuse it? [Y/n]: "
-  if [[ "$REUSE_TOKEN" != "n" && "$REUSE_TOKEN" != "N" ]]; then
-    PROMPT_FOR_TOKEN=0
+KEYCHAIN_SERVICE="com.dlobster.chengxu.tunnel.${TUNNEL_ID}"
+PROMPT_FOR_KEY=1
+if "$KEYCHAIN_HELPER_BIN" read "$KEYCHAIN_SERVICE" "$USER" >/dev/null 2>&1; then
+  read -r "REUSE_KEY?A Runtime API Key already exists for this Tunnel ID. Reuse it? [Y/n]: "
+  if [[ "$REUSE_KEY" != "n" && "$REUSE_KEY" != "N" ]]; then
+    PROMPT_FOR_KEY=0
     print "Reusing the existing Keychain credential."
   fi
 fi
 
-if [[ "$PROMPT_FOR_TOKEN" == "1" ]]; then
+if [[ "$PROMPT_FOR_KEY" == "1" ]]; then
   print
-  print "Enter the device-specific DC_AGENT_TOKEN from the matching local-secrets Agent file on the Windows host."
-  print "The token is read without echo and stored in macOS Keychain; it is not written to the project."
-  read -r -s "AGENT_TOKEN?Agent token: "
+  print "Enter a Runtime API Key with Tunnels Read + Use permission."
+  print "The key is entered without echo and stored only in macOS Keychain."
+  read -r -s "API_KEY?Runtime API Key: "
   print
-  if [[ ${#AGENT_TOKEN} -lt 32 || "$AGENT_TOKEN" == *[^0-9a-fA-F]* ]]; then
-    unset AGENT_TOKEN
-    print -u2 "The device token must contain at least 32 hexadecimal characters."
+  if [[ ${#API_KEY} -lt 32 || "$API_KEY" == *[[:space:]]* ]]; then
+    unset API_KEY
+    print -u2 "The Runtime API Key is empty or has an invalid format."
     exit 1
   fi
-
-  printf '%s' "$AGENT_TOKEN" | swift "$KEYCHAIN_HELPER" store "$KEYCHAIN_SERVICE" "$USER"
-  unset AGENT_TOKEN
+  printf '%s' "$API_KEY" | "$KEYCHAIN_HELPER_BIN" store "$KEYCHAIN_SERVICE" "$USER" >/dev/null
+  unset API_KEY
 fi
 
-mkdir -p "$CONFIG_DIR" "$LOG_DIR" "$LAUNCH_AGENT_DIR"
-chmod 700 "$CONFIG_DIR" "$LOG_DIR" "$LAUNCH_AGENT_DIR"
-
-export DEVICE_ID SERVER WORKSPACE PYTHON_BIN CONFIG_DIR RUN_SCRIPT LOG_DIR LAUNCH_AGENT_DIR REPO_ROOT
+export TUNNEL_ID WORKSPACE PYTHON_BIN TUNNEL_CLIENT_BIN PROFILE_FILE KEYCHAIN_HELPER_BIN RUN_SCRIPT RUN_STDIO_SCRIPT LOG_DIR LAUNCH_AGENT_DIR LABEL
 "$PYTHON_BIN" <<'PY'
+import json
 import os
 import plistlib
 import shlex
 from pathlib import Path
 
-device_id = os.environ["DEVICE_ID"]
-label = f"com.dlobster.chengxu.agent.{device_id}"
-config_dir = Path(os.environ["CONFIG_DIR"])
+tunnel_id = os.environ["TUNNEL_ID"]
+workspace = os.environ["WORKSPACE"]
+python_bin = os.environ["PYTHON_BIN"]
+tunnel_client_bin = os.environ["TUNNEL_CLIENT_BIN"]
+profile_file = Path(os.environ["PROFILE_FILE"])
+run_script = Path(os.environ["RUN_SCRIPT"])
+run_stdio_script = Path(os.environ["RUN_STDIO_SCRIPT"])
 log_dir = Path(os.environ["LOG_DIR"])
 launch_dir = Path(os.environ["LAUNCH_AGENT_DIR"])
-run_script = Path(os.environ["RUN_SCRIPT"])
+label = os.environ["LABEL"]
 
-config = {
-    "DC_DEVICE_ID": device_id,
-    "DC_SERVER": os.environ["SERVER"],
-    "DC_WORKSPACE": os.environ["WORKSPACE"],
-    "PYTHON_BIN": os.environ["PYTHON_BIN"],
+command = " ".join(shlex.quote(item) for item in (
+    "/bin/zsh", str(run_stdio_script)
+))
+
+profile = f"""config_version: 1
+control_plane:
+  base_url: "https://api.openai.com"
+  tunnel_id: {json.dumps(tunnel_id)}
+  api_key: "env:CONTROL_PLANE_API_KEY"
+health:
+  listen_addr: "127.0.0.1:18088"
+admin_ui:
+  open_browser: false
+log:
+  level: info
+  format: json
+mcp:
+  commands:
+    - channel: main
+      command: {json.dumps(command)}
+"""
+profile_file.write_text(profile, encoding="utf-8")
+profile_file.chmod(0o600)
+
+settings = {
+    "TUNNEL_ID": tunnel_id,
+    "WORKSPACE": workspace,
+    "PYTHON_BIN": python_bin,
+    "TUNNEL_CLIENT_BIN": tunnel_client_bin,
+    "PROFILE_FILE": str(profile_file),
+    "KEYCHAIN_HELPER_BIN": os.environ["KEYCHAIN_HELPER_BIN"],
 }
-config_path = config_dir / "agent.env"
-config_path.write_text(
-    "".join(f"{key}={shlex.quote(value)}\n" for key, value in config.items()),
+env_file = profile_file.parent / "agent.env"
+env_file.write_text(
+    "".join(f"{key}={shlex.quote(value)}\n" for key, value in settings.items()),
     encoding="utf-8",
 )
-config_path.chmod(0o600)
+env_file.chmod(0o600)
 
 plist = {
     "Label": label,
@@ -139,29 +178,56 @@ plist = {
     "RunAtLoad": True,
     "KeepAlive": True,
     "ThrottleInterval": 10,
-    "StandardOutPath": str(log_dir / f"agent-{device_id}.stdout.log"),
-    "StandardErrorPath": str(log_dir / f"agent-{device_id}.stderr.log"),
+    "StandardOutPath": str(log_dir / "tunnel-client.stdout.log"),
+    "StandardErrorPath": str(log_dir / "tunnel-client.stderr.log"),
 }
 plist_path = launch_dir / f"{label}.plist"
 with plist_path.open("wb") as handle:
     plistlib.dump(plist, handle)
 plist_path.chmod(0o600)
-print(f"Created {config_path}")
+
+print(f"Created {profile_file}")
+print(f"Created {env_file} (non-secret settings only)")
 print(f"Created {plist_path}")
 PY
 
-chmod 700 "$RUN_SCRIPT" "$SCRIPT_DIR/uninstall-agent.sh"
-LABEL="com.dlobster.chengxu.agent.${DEVICE_ID}"
-PLIST="$LAUNCH_AGENT_DIR/$LABEL.plist"
-plutil -lint "$PLIST"
-launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1 || true
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
+chmod 700 "$RUN_SCRIPT" "$RUN_STDIO_SCRIPT" "$SCRIPT_DIR/uninstall-agent.sh"
+plutil -lint "$LAUNCH_AGENT_DIR/$LABEL.plist"
+
+CONTROL_PLANE_API_KEY="$("$KEYCHAIN_HELPER_BIN" read "$KEYCHAIN_SERVICE" "$USER")"
+export CONTROL_PLANE_API_KEY
+print
+print "Validating tunnel profile and local STDIO MCP..."
+if ! "$TUNNEL_CLIENT_BIN" doctor --profile-file "$PROFILE_FILE" --explain; then
+  unset CONTROL_PLANE_API_KEY
+  print -u2 "Tunnel validation failed. Configuration and Keychain item were retained; no LaunchAgent was started."
+  exit 1
+fi
+unset CONTROL_PLANE_API_KEY
+
+launchctl bootout "gui/$(id -u)" "$LAUNCH_AGENT_DIR/$LABEL.plist" >/dev/null 2>&1 || true
+launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENT_DIR/$LABEL.plist"
 launchctl kickstart -k "gui/$(id -u)/$LABEL"
 
+READY=0
+for _ in {1..30}; do
+  if /usr/bin/curl -fsS "http://127.0.0.1:18088/readyz" >/dev/null 2>&1; then
+    READY=1
+    break
+  fi
+  sleep 1
+done
+
 print
-print "Chengxu macOS Agent installed."
-print "Device ID: $DEVICE_ID"
+print "Chengxu macOS local MCP LaunchAgent started."
+print "Tunnel ID: $TUNNEL_ID"
 print "Workspace: $WORKSPACE"
-print "Relay: $SERVER"
-print "Logs: $LOG_DIR"
-print "Check status with: launchctl print gui/$(id -u)/$LABEL"
+print "Status: launchctl print gui/$(id -u)/$LABEL"
+print "Logs: $LOG_DIR/tunnel-client.stdout.log and tunnel-client.stderr.log"
+if [[ "$READY" -eq 1 ]]; then
+  print "Tunnel readiness: READY (127.0.0.1:18088/readyz)"
+else
+  print -u2 "Tunnel readiness was not confirmed within 30 seconds. The LaunchAgent remains running; inspect the logs before connecting ChatGPT."
+  tail -n 40 "$LOG_DIR/tunnel-client.stderr.log" 2>/dev/null || true
+  exit 2
+fi

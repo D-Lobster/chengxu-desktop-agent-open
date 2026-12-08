@@ -85,6 +85,15 @@ def _result(message_id, result):
     return {"jsonrpc": "2.0", "id": message_id, "result": result}
 
 
+def _server_instructions():
+    platform_name = "macOS" if sys.platform == "darwin" else "Windows"
+    return (
+        f"Local {platform_name} MCP server. Workspace file tools are root-restricted; "
+        f"shell and background task creation require the local three-choice {platform_name} "
+        "approval dialog. The Workspace is not an operating-system sandbox."
+    )
+
+
 def handle_message(payload, agent):
     if not isinstance(payload, dict):
         return _error(None, -32600, "Invalid Request")
@@ -149,12 +158,7 @@ def handle_message(payload, agent):
                     "version": "0.6.0",
                 }
             },
-            "instructions": (
-                "This server controls the local Windows computer. File operations "
-                "are restricted to the configured Workspace. Shell commands and "
-                "background task creation require a local Windows confirmation dialog. "
-                "The Workspace is not an operating-system sandbox."
-            ),
+            "instructions": _server_instructions(),
             "ttlMs": 60000,
             "cacheScope": "private",
         })
@@ -170,10 +174,7 @@ def handle_message(payload, agent):
                 "name": "Chengxu Desktop Agent",
                 "version": "0.6.0",
             },
-            "instructions": (
-                "Local Windows MCP server. Workspace file tools are root-restricted; "
-                "shell and background task creation require the local three-choice approval dialog."
-            ),
+            "instructions": _server_instructions(),
         })
 
     if method == "ping":

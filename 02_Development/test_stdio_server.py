@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from agent import Agent
-from stdio_server import handle_message, tool_catalog
+from stdio_server import _server_instructions, handle_message, tool_catalog
 
 
 class StdioMCPTests(unittest.TestCase):
@@ -48,6 +48,17 @@ class StdioMCPTests(unittest.TestCase):
         )
         self.assertEqual(initialized["result"]["protocolVersion"], "2025-03-26")
         self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.6.0")
+
+    def test_01b_instructions_match_local_platform(self):
+        with patch("stdio_server.sys.platform", "darwin"):
+            mac_instructions = _server_instructions()
+        self.assertIn("Local macOS MCP server", mac_instructions)
+        self.assertIn("macOS approval dialog", mac_instructions)
+
+        with patch("stdio_server.sys.platform", "win32"):
+            windows_instructions = _server_instructions()
+        self.assertIn("Local Windows MCP server", windows_instructions)
+        self.assertIn("Windows approval dialog", windows_instructions)
 
     def test_02_tool_catalog_is_local_and_device_free(self):
         catalog = tool_catalog()

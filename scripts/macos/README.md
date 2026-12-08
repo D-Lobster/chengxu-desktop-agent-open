@@ -1,74 +1,130 @@
-# Chengxu macOS Agent
+# Chengxu macOS Local MCP
 
-The macOS Agent runs as a per-user LaunchAgent and registers with the existing Chengxu Relay. The Relay can remain bound to 127.0.0.1; use Tailscale Serve on the Windows host to provide a private HTTPS route to the tailnet.
+macOS uses the same Chengxu MCP tool implementation, running locally through
+OpenAI Secure MCP Tunnel. It does not connect to the Windows Relay and does not
+require Tailscale, a public inbound port, or a LAN route to the Windows host.
+
+## Architecture
+
+```text
+ChatGPT custom MCP connection (Mac)
+              |
+      OpenAI Secure MCP Tunnel
+              |
+       tunnel-client (macOS)
+              |
+       local STDIO process
+              |
+       02_Development/stdio_server.py
+              |
+       local Agent + native approval dialog
+```
+
+The Mac server reports the local device as `macos-local`. It has its own local
+Workspace and task/evidence database. It does not appear as `device-b` in the
+Windows Relay's `list_devices` response.
 
 ## Requirements
 
 - macOS with a logged-in graphical user session
 - Python 3.10+
 - Xcode Command Line Tools (Swift)
-- Tailscale installed and signed in to the same tailnet as the Windows Relay host
-- A device-specific DC_AGENT_TOKEN already registered in the Relay's DC_DEVICE_TOKENS
+- OpenAI Secure MCP Tunnel runtime API key with Tunnels Read + Use
+- A separate Tunnel ID for this Mac connection
 
-## Windows Relay host
+Install the official tunnel client:
 
-After the Windows host is signed in to Tailscale and the local Relay is healthy on 127.0.0.1:8765, publish it only to the tailnet:
+```zsh
+brew tap openai/tools
+brew install openai/tools/tunnel-client
+tunnel-client --version
+```
 
-~~~powershell
-tailscale serve --bg 8765
-tailscale serve status
-~~~
+The client needs outbound HTTPS to `api.openai.com:443`; no inbound listener is
+opened. The local health endpoint binds only to `127.0.0.1:18088`.
 
-Use the HTTPS origin shown by Tailscale Serve as the Relay URL. Do not use Tailscale Funnel and do not expose TCP 8765 to the public internet.
-
-The Windows Relay currently provisions device-a and device-b in its local demo credentials. For a first Mac enrollment, device-b can be used if it is not assigned to another computer. The matching token is stored in the Windows-only local-secrets/agent-b.cmd; do not commit or send that file. Enter the token locally when the Mac installer prompts.
-
-## Install on macOS
+## Install
 
 From the repository root:
 
-~~~zsh
+```zsh
 zsh scripts/macos/install-agent.sh
-~~~
+```
 
 The installer asks for:
 
-- Device ID (default: device-b)
-- Relay HTTPS origin from Tailscale Serve
-- Authorized workspace (default: ~/Developer)
-- Device-specific Agent token
+- A Mac-specific Tunnel ID (`tunnel_...`; creation requires Tunnels Read + Manage)
+- Association with the target Platform organization and ChatGPT Workspace
+- Authorized Workspace (default: `~/Developer`)
+- Runtime API Key (Tunnels Read + Use; hidden input; never paste it into ChatGPT)
 
-The token is entered without echo and stored in the macOS Keychain using a small Swift helper. It is not written to the repository or the generated agent.env file. The LaunchAgent runs in the logged-in user's GUI session so approval dialogs can be displayed.
+The API key is stored in the current user's macOS Keychain using
+`AfterFirstUnlockThisDeviceOnly`. A stable helper binary is compiled into
+`~/Library/Application Support/Chengxu/keychain-helper` and performs Keychain
+store/read/delete operations. The key is not written to the profile or
+environment file. The generated tunnel-client profile uses an environment
+reference for the key.
 
-The installer creates:
+The tunnel-client launcher reads the key into its own process environment.
+Before starting `stdio_server.py`, `run-stdio-server.sh` removes
+`CONTROL_PLANE_API_KEY`, so the local MCP process and shell tasks do not inherit
+the tunnel runtime credential.
 
-- ~/Library/Application Support/Chengxu/agent.env (mode 0600; non-secret settings only)
-- A Keychain generic-password item scoped to the current user
-- ~/Library/LaunchAgents/com.dlobster.chengxu.agent.<device-id>.plist
-- Logs under ~/Library/Logs/Chengxu/
+The installer runs `tunnel-client doctor --profile-file ... --explain` before
+creating the LaunchAgent. It then creates:
+
+- `~/Library/Application Support/Chengxu/agent.env` (non-secret settings, mode 0600)
+- `~/Library/Application Support/Chengxu/tunnel-client.yaml` (mode 0600)
+- A Keychain generic-password item scoped to the current user and Tunnel ID
+- `~/Library/LaunchAgents/com.dlobster.chengxu.tunnel-client.plist`
+- Logs under `~/Library/Logs/Chengxu/`
+
+The LaunchAgent runs in the logged-in user's GUI session so native macOS
+approval dialogs can appear. It starts at login and is restarted by launchd if
+the process exits.
 
 ## Verify
 
-~~~zsh
-launchctl print "gui/$(id -u)/com.dlobster.chengxu.agent.device-b"
-tail -f "$HOME/Library/Logs/Chengxu/agent-device-b.log"
-~~~
+```zsh
+launchctl print "gui/$(id -u)/com.dlobster.chengxu.tunnel-client"
+curl -fsS http://127.0.0.1:18088/readyz
+tail -f "$HOME/Library/Logs/Chengxu/tunnel-client.stderr.log"
+```
 
-Then call list_devices through the existing Chengxu MCP connection and confirm that the selected device ID is online. Use list_directory on that device with path . to verify the authorized workspace.
+After the tunnel is connected, add a second custom MCP server in ChatGPT:
+
+1. Open ChatGPT Plugins and choose **Add custom MCP server**.
+2. Choose **Tunnel** as the connection type.
+3. Select or paste the Mac-specific Tunnel ID.
+4. Name it **Chengxu Mac** and create the plugin.
+5. Refresh the plugin's tool list and test `list_devices`, `list_directory`,
+   and a read-only `run_task` only if the local approval dialog is visible.
+
+Keep the existing Windows Chengxu connection unchanged. Windows and Mac are two
+separate local MCP endpoints under the same product and source repository.
 
 ## Uninstall
 
-~~~zsh
+```zsh
 zsh scripts/macos/uninstall-agent.sh
-~~~
+```
 
-Uninstall stops and removes the LaunchAgent but leaves the workspace, configuration, logs, and Keychain credential intact. Remove the Keychain item only when intentionally retiring that device credential.
+This stops and removes the LaunchAgent but leaves the Workspace, profile,
+configuration, logs, and Keychain credential intact. Remove the credential
+only when intentionally retiring the Mac Tunnel ID:
+
+```zsh
+"$HOME/Library/Application Support/Chengxu/keychain-helper" delete \
+  com.dlobster.chengxu.tunnel.TUNNEL_ID "$USER"
+```
 
 ## Security boundaries
 
-- The Agent token is stored in macOS Keychain with AfterFirstUnlockThisDeviceOnly.
-- The authorized workspace is limited to the selected directory; do not authorize the entire home directory or /.
-- File tools are constrained to the workspace. Shell commands are not an OS sandbox and still require local approval.
-- Approval uses a native osascript dialog. The default action is Deny, the dialog times out, and missing GUI access or AppleScript errors fail closed.
-- Session-wide approval is scoped to the current Agent process and resets when it exits.
-- The Relay remains loopback-only. Tailscale Serve provides the private tailnet route; do not open the Relay port on the LAN or use Funnel.
+- The Mac MCP server is local STDIO; it does not expose an HTTP MCP listener.
+- OpenAI Secure MCP Tunnel initiates outbound HTTPS only.
+- The Runtime API Key is stored in macOS Keychain and referenced through the process environment at runtime.
+- The LaunchAgent runs as the logged-in user; do not install it as a system LaunchDaemon.
+- File operations are constrained to the configured Workspace. This is not an OS sandbox.
+- Shell commands and background task creation require the local three-choice macOS approval dialog. Deny, timeout, and missing GUI all fail closed.
+- Session-wide approval is scoped to the current STDIO Agent process and resets when it exits.
+- Never commit the Runtime API Key, Tunnel ID profile, generated settings, logs, or local databases.
