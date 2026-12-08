@@ -1,0 +1,59 @@
+name: Cross-platform tests
+
+on:
+  push:
+    branches: ["main", "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    name: Python tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        python-version: ["3.12"]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Initialize local test credentials
+        run: python 02_Development/setup.py
+
+      - name: Compile Python sources
+        run: python -m compileall -q 02_Development
+
+      - name: Run unit and integration tests
+        run: python -m unittest discover -s 02_Development -p "test_*.py" -v
+
+  macos-packaging-check:
+    name: macOS scripts and native resources
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate shell scripts
+        run: |
+          for script in scripts/macos/*.sh; do
+            zsh -n "$script"
+          done
+
+      - name: Compile AppleScript approval dialog
+        run: osacompile -o "$RUNNER_TEMP/approval_dialog.scpt" 02_Development/approval_dialog.applescript
+
+      - name: Type-check Keychain helper
+        run: swiftc -typecheck scripts/macos/keychain-helper.swift
