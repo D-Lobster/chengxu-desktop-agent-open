@@ -91,6 +91,8 @@ Start-Chengxu-OneClick.cmd
 
 默认 Workspace 为当前用户的 Developer 目录。可以通过 DC_WORKSPACE 环境变量指定其他目录。
 
+后台任务日志默认按操作系统区域编码解码。如果某个子进程明确输出 UTF-8，可在启动 Agent 前设置 DC_TASK_OUTPUT_ENCODING=utf-8；默认不设置时继续使用系统区域编码。
+
 ### ChatGPT Web / HTTP Tunnel
 
 本项目不捆绑第三方 Tunnel Client 二进制。请从 OpenAI 官方仓库获取对应 Windows 发行包：
