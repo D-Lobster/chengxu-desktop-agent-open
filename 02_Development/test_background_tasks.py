@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import tempfile
@@ -130,7 +131,8 @@ class BackgroundTaskTests(unittest.TestCase):
             "unicode_output.py",
             "print('中文日志' * 80, flush=True)\n",
         )
-        result = self.manager.start(self.command_for(script), self.root)
+        with patch.dict(os.environ, {"PYTHONIOENCODING": "utf-8"}):
+            result = self.manager.start(self.command_for(script), self.root)
         finished = self.wait_for_status(result["task_id"])
         self.assertEqual(finished["status"], "completed")
 
