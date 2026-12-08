@@ -350,7 +350,7 @@ class Integration(unittest.TestCase):
         )
         self.assertIsNone(self.send("device-a", "poll", new_session)["job"])
 
-    @unittest.skipIf(os.name == "nt" or sys.platform == "darwin", "PTY approval test; macOS uses native AppleScript dialog")
+    @unittest.skipIf(os.name == "nt" or sys.platform == "darwin" or os.environ.get("CI") == "true", "interactive PTY approval test; macOS uses native AppleScript dialog")
     def test_09_approval_heartbeat(self):
         import pty
         import select
