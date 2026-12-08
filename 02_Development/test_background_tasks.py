@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import tempfile
@@ -130,8 +131,9 @@ class BackgroundTaskTests(unittest.TestCase):
             "unicode_output.py",
             "import sys\nsys.stdout.buffer.write(('中文日志' * 80 + '\\n').encode('utf-8'))\nsys.stdout.buffer.flush()\n",
         )
-        result = self.manager.start(self.command_for(script), self.root)
-        finished = self.wait_for_status(result["task_id"])
+        with patch.dict(os.environ, {"DC_TASK_OUTPUT_ENCODING": "utf-8"}):
+            result = self.manager.start(self.command_for(script), self.root)
+            finished = self.wait_for_status(result["task_id"])
         self.assertEqual(finished["status"], "completed")
 
         expected = "中文日志" * 80 + "\n"
