@@ -472,7 +472,7 @@ class BackgroundTaskManager:
         path = record[stream_name + "_path"]
         bytes_key = stream_name + "_bytes"
         truncated_key = stream_name + "_truncated"
-        encoding = locale.getpreferredencoding(False) or "utf-8"
+        encoding = os.environ.get("DC_TASK_OUTPUT_ENCODING") or locale.getpreferredencoding(False) or "utf-8"
         decoder = codecs.getincrementaldecoder(encoding)(errors="replace")
         written = 0
 
