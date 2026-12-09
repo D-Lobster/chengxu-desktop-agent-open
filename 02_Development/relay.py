@@ -9,6 +9,7 @@ import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as _HTTPServer
+from socketserver import TCPServer
 
 HEARTBEAT_TIMEOUT = 5.0
 POLL_WAIT = 4.0
@@ -380,6 +381,13 @@ for _tool in TOOLS:
 class ThreadingHTTPServer(_HTTPServer):
     request_queue_size = 64
     daemon_threads = True
+
+    def server_bind(self):
+        # HTTPServer.server_bind() performs reverse DNS on the bind address.
+        # A loopback MCP service does not need a hostname lookup to bind.
+        TCPServer.server_bind(self)
+        self.server_name = self.server_address[0]
+        self.server_port = self.server_address[1]
 
     def handle_error(self, request, client_address):
         error = sys.exc_info()[1]

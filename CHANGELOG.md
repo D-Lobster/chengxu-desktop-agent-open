@@ -22,3 +22,4 @@
 - Route loopback MCP requests directly instead of through system HTTP proxies, while retaining proxy support for remote Relay URLs.
 - Strengthen the live HTTP service integration test with a forced proxy environment, direct loopback health checks, and server startup diagnostics.
 - Defer creation of the proxy-aware remote opener until a non-loopback URL is used, so local-only Agent startup does not initialize system proxy discovery.
+- Bind the loopback Relay without reverse-DNS lookup; the default HTTPServer path calls socket.getfqdn(), which can stall startup on some macOS runners.

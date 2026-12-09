@@ -2,6 +2,8 @@ import json
 import secrets
 import threading
 import unittest
+from http.server import BaseHTTPRequestHandler
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -9,6 +11,15 @@ from relay import Relay, ThreadingHTTPServer, make_handler
 
 
 class MCPTransportTests(unittest.TestCase):
+    def test_loopback_bind_skips_reverse_dns(self):
+        with patch("socket.getfqdn", side_effect=AssertionError("reverse DNS must not run")):
+            server = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
+        try:
+            self.assertEqual(server.server_name, "127.0.0.1")
+            self.assertGreater(server.server_port, 0)
+        finally:
+            server.server_close()
+
     def setUp(self):
         self.agent_tokens = {"device-a": secrets.token_hex(32)}
         self.client_token = secrets.token_hex(32)
