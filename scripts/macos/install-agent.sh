@@ -197,6 +197,14 @@ plutil -lint "$LAUNCH_AGENT_DIR/$LABEL.plist"
 CONTROL_PLANE_API_KEY="$("$KEYCHAIN_HELPER_BIN" read "$KEYCHAIN_SERVICE" "$USER")"
 export CONTROL_PLANE_API_KEY
 print
+print "Validating Runtime API Key access to the selected Tunnel..."
+if ! env -u OPENAI_ADMIN_KEY -u OPENAI_API_KEY "$TUNNEL_CLIENT_BIN" admin tunnels get "$TUNNEL_ID" --json >/dev/null 2>&1; then
+  unset CONTROL_PLANE_API_KEY
+  print -u2 "Runtime API Key validation failed. Create a Restricted Runtime API Key with Tunnels Read + Use for this Tunnel, then rerun this installer and choose 'n' when asked to reuse the existing Keychain credential. No LaunchAgent was started."
+  exit 1
+fi
+print "Runtime API Key can read the selected Tunnel."
+print
 print "Validating tunnel profile and local STDIO MCP..."
 if ! "$TUNNEL_CLIENT_BIN" doctor --profile-file "$PROFILE_FILE" --explain; then
   unset CONTROL_PLANE_API_KEY
