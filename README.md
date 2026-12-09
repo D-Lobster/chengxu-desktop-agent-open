@@ -103,16 +103,20 @@ Windows Workspace 由 `DC_WORKSPACE` 环境变量指定；默认值可在 `Cheng
 
 ### Windows Secure MCP Tunnel（ChatGPT Web / HTTP）
 
-Windows 当前使用 OpenAI 官方 Secure MCP Tunnel 客户端：
+Windows 使用 OpenAI 官方 Secure MCP Tunnel 客户端，**不开放公网入站端口**。
 
-- 官方仓库：https://github.com/openai/tunnel-client
-- 当前已验证版本：`0.0.22`
-- 本机 MCP：`http://127.0.0.1:8765/mcp`
-- Tunnel profile：`02_Development/tunnel-profiles/chengxu-windows.yaml`
-- 启动入口：`Start-Chengxu-Tunnel.ps1`，由 `Chengxu-Manager.ps1` 管理
+1. 从 [OpenAI tunnel-client Releases](https://github.com/openai/tunnel-client/releases/latest) 下载 Windows 对应版本，将 tunnel-client.exe 放到仓库根目录的 tools/tunnel-client/tunnel-client.exe。第三方二进制不随仓库分发。
+2. 复制 02_Development/tunnel-profiles/chengxu-windows.example.yaml 为 chengxu-windows.yaml，填入自己在 OpenAI Platform 创建的 Windows Tunnel ID。
+3. 在 02_Development 目录运行 py -3 setup.py，初始化本机 Relay 凭据。
+4. 双击 Start-Chengxu-OneClick.cmd，由服务管理器启动 Relay、Agent、Tunnel 和本地 Web Console。
+5. 首次启动 Tunnel 时，输入 Restricted Runtime API Key；启动脚本使用 Windows DPAPI CurrentUser 保存密钥。
 
-Runtime API Key 使用 Windows DPAPI 保护；不要把密钥、Tunnel profile 或 `local-secrets` 提交到 Git。
+- 本机 MCP：127.0.0.1:8765/mcp
+- Tunnel profile：02_Development/tunnel-profiles/chengxu-windows.yaml
+- OpenAI Tunnel 健康端口：127.0.0.1:8088
+- 安装和 OpenAI Platform 注册步骤：[OpenAI Secure MCP Tunnel 接入指南](docs/OPENAI_SECURE_MCP_TUNNEL.md)
 
+Runtime API Key 与 Windows 内部的 DC_CLIENT_TOKEN 是两种不同凭据。前者由 DPAPI 保护，后者由本地 Tunnel 启动脚本注入 MCP Authorization Header。不要把任一密钥写入公开配置或提交到 Git。
 ## macOS 本机 MCP 部署
 
 Mac 使用独立 Secure MCP Tunnel 和本机 STDIO MCP。无需安装 Tailscale，也无需让 Mac 连接 Windows 的 Relay。
@@ -189,6 +193,16 @@ python3 02_Development/stdio_server.py --root "$HOME/Developer"
 ```
 
 macOS STDIO 模式使用系统原生三选一授权弹窗。拒绝、超时或无 GUI 均按拒绝处理。
+
+## OpenAI Platform 注册与 ChatGPT 接入
+
+Windows 和 macOS 使用独立的 OpenAI Secure MCP Tunnel ID：Windows 绑定本机 HTTP MCP，Mac 绑定本机 STDIO MCP。Tunnel 创建、Runtime API Key 权限、ChatGPT 插件注册、账号套餐限制和故障排查统一见：
+
+- [OpenAI Secure MCP Tunnel 接入指南](docs/OPENAI_SECURE_MCP_TUNNEL.md)
+- [OpenAI 官方 tunnel-client](https://github.com/openai/tunnel-client)
+- [OpenAI 自定义 MCP 服务器连接说明](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+
+**套餐限制：**OpenAI 当前文档说明，ChatGPT Web 完整 MCP（包括写入操作）适用于 Business、Enterprise 和 Edu；Pro 仅支持 read/fetch；Plus 未列入完整自定义 MCP 支持范围。ChatGPT Desktop 的本机 STDIO 接入是另一条连接路径，不等于 Web Tunnel 插件。
 
 ## 测试
 

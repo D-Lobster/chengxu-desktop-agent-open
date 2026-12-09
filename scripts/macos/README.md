@@ -29,8 +29,10 @@ Windows Relay's `list_devices` response.
 - macOS with a logged-in graphical user session
 - Python 3.10+
 - Xcode Command Line Tools (Swift)
-- OpenAI Secure MCP Tunnel runtime API key with Tunnels Read + Use
-- A separate Tunnel ID for this Mac connection
+- OpenAI Secure MCP Tunnel Runtime API Key with Tunnels Read + Use
+- A Mac-specific Tunnel ID, created in OpenAI Platform and associated with the intended ChatGPT Workspace
+
+Create and associate the Tunnel in OpenAI Platform before running the installer. The installer itself asks for the Tunnel ID, local Workspace path, and hidden Runtime API Key; it does not create the Platform Tunnel or choose the ChatGPT Workspace. See the complete [OpenAI registration guide](../../docs/OPENAI_SECURE_MCP_TUNNEL.md).
 
 Install the official tunnel client:
 
@@ -42,6 +44,11 @@ tunnel-client --version
 
 The client needs outbound HTTPS to `api.openai.com:443`; no inbound listener is
 opened. The local health endpoint binds only to `127.0.0.1:18088`.
+
+
+## ChatGPT Web plan requirements
+
+OpenAI currently documents full custom MCP support (including write/modify tools) for ChatGPT Business and Enterprise/Edu. Pro can connect custom MCP servers with read/fetch permissions only; Plus is not listed as supporting full custom MCP connections. This restriction is separate from local STDIO MCP configured in a supported ChatGPT Desktop host. Check the current account/workspace UI before promising Web write access.
 
 ## Install
 

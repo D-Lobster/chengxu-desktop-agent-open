@@ -1,0 +1,20 @@
+# Copy this file to chengxu-windows.yaml and replace the sample Tunnel ID.
+# The real profile is ignored by Git. Never place a literal API key in this file.
+config_version: 1
+control_plane:
+  base_url: "https://api.openai.com"
+  tunnel_id: "tunnel_0123456789abcdef0123456789abcdef"
+  api_key: "env:CONTROL_PLANE_API_KEY"
+health:
+  listen_addr: "127.0.0.1:8088"
+admin_ui:
+  open_browser: false
+log:
+  level: info
+  format: json
+mcp:
+  server_urls:
+    - channel: main
+      url: "http://127.0.0.1:8765/mcp"
+  extra_headers:
+    Authorization: "env:CHENGXU_MCP_AUTHORIZATION"

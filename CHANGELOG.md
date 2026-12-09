@@ -8,3 +8,11 @@
 - POSIX process-group lifecycle support and macOS workstation state directory.
 - Windows / macOS / Linux CI test matrix.
 - Private credentials, Tunnel profiles, baseline archives, and local handoff records excluded from the public source snapshot.
+
+## 2026-12-09
+
+- Document the complete OpenAI Secure MCP Tunnel registration and ChatGPT custom MCP connection flow for Windows and macOS.
+- Add a safe Windows Tunnel profile example using environment references for both OpenAI Runtime API Key and the local Relay Authorization header.
+- Clarify that Windows and macOS use separate Tunnel IDs and Runtime API Keys.
+- Remove the unused Tailscale Serve helper; remote ChatGPT access uses OpenAI Secure MCP Tunnel.
+- Update security guidance to match the current deployment architecture.

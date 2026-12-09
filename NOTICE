@@ -3,4 +3,4 @@ Copyright 2026 D-Lobster
 
 This project is licensed under the Apache License, Version 2.0. See LICENSE.
 
-Third-party products such as OpenAI Tunnel Client and Tailscale are not bundled with this repository and remain subject to their own licenses.
+The OpenAI Secure MCP Tunnel client is a separate third-party product. It is not bundled with this repository and must be installed from the official OpenAI distribution under its own license.
