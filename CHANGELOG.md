@@ -23,3 +23,11 @@
 - Strengthen the live HTTP service integration test with a forced proxy environment, direct loopback health checks, and server startup diagnostics.
 - Defer creation of the proxy-aware remote opener until a non-loopback URL is used, so local-only Agent startup does not initialize system proxy discovery.
 - Bind the loopback Relay without reverse-DNS lookup; the default HTTPServer path calls socket.getfqdn(), which can stall startup on some macOS runners.
+
+
+## 2026-12-09 OpenAI onboarding
+
+- Rewrite the repository README as a clear Windows/macOS entry point and link to a complete Chinese end-to-end OpenAI registration guide.
+- Document Platform Organization and ChatGPT Workspace association, Tunnel ID, Runtime API Key permissions, correct full tunnel-client downloads, per-platform install, ChatGPT custom MCP creation, verification and troubleshooting.
+- Prompt for the first Windows Runtime API Key in the visible Chengxu Manager before launching the Tunnel child process hidden; persist it with DPAPI CurrentUser.
+- Add a Windows PowerShell parser check to cross-platform CI.

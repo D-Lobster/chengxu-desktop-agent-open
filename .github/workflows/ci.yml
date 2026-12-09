@@ -29,6 +29,28 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: Validate Windows PowerShell scripts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $scripts = @(
+            "02_Development/Chengxu-Manager.ps1",
+            "02_Development/Start-Chengxu-Tunnel.ps1"
+          )
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $errors = $null
+            $path = (Resolve-Path $script).Path
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $path, [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.ToString() }
+              exit 1
+            }
+            Write-Host "PASS: $script"
+          }
+
       - name: Initialize local test credentials
         run: python 02_Development/setup.py
 

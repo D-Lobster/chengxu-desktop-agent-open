@@ -19,6 +19,40 @@ function Load-CmdEnv([string]$file) {
         }
     }
 }
+function Ensure-TunnelRuntimeApiKey {
+    # StartTunnel launches its child PowerShell process hidden. Collect the
+    # first-use secret here in the visible manager console before that happens.
+    $apiKeyFile = Join-Path $base "local-secrets\control-plane-api-key.dpapi"
+    if (Test-Path -LiteralPath $apiKeyFile) { return }
+
+    $secretDir = Split-Path -Parent $apiKeyFile
+    New-Item -ItemType Directory -Path $secretDir -Force | Out-Null
+
+    Write-Host ""
+    Write-Host "First-time OpenAI Secure MCP Tunnel setup." -ForegroundColor Yellow
+    Write-Host "Create a Restricted Runtime API Key with Tunnels Read + Use."
+    Write-Host "The key is protected with Windows DPAPI for this Windows user."
+    $secure = Read-Host "OpenAI Runtime API Key" -AsSecureString
+    if ($null -eq $secure -or $secure.Length -eq 0) {
+        if ($null -ne $secure) { $secure.Dispose() }
+        throw "No OpenAI Runtime API Key was entered."
+    }
+
+    $tempFile = "$apiKeyFile.tmp"
+    try {
+        $encrypted = ConvertFrom-SecureString -SecureString $secure
+        Set-Content -LiteralPath $tempFile -Value $encrypted -Encoding ASCII
+        Move-Item -LiteralPath $tempFile -Destination $apiKeyFile -Force
+        Log "OpenAI Runtime API Key initialized with Windows DPAPI CurrentUser."
+        Write-Host "Runtime API Key saved to the local DPAPI store." -ForegroundColor Green
+    }
+    finally {
+        $secure.Dispose()
+        if (Test-Path -LiteralPath $tempFile) {
+            Remove-Item -LiteralPath $tempFile -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
 function HttpOk([string]$url) {
     try { $r = Invoke-WebRequest -UseBasicParsing $url -TimeoutSec 2; return ($r.StatusCode -eq 200) }
     catch { return $false }
@@ -105,6 +139,7 @@ function StartAgent {
 }
 function StartTunnel {
     if ((TunnelProc) -and (HttpOk "http://127.0.0.1:8088/healthz")) { return }
+    Ensure-TunnelRuntimeApiKey
     $ps = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
     $script = Join-Path $base "Start-Chengxu-Tunnel.ps1"
     $out = Join-Path $logs "tunnel.stdout.log"
