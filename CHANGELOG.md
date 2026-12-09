@@ -16,3 +16,8 @@
 - Clarify that Windows and macOS use separate Tunnel IDs and Runtime API Keys.
 - Remove the unused Tailscale Serve helper; remote ChatGPT access uses OpenAI Secure MCP Tunnel.
 - Update security guidance to match the current deployment architecture.
+
+## 2026-12-09 follow-up
+
+- Route loopback MCP requests directly instead of through system HTTP proxies, while retaining proxy support for remote Relay URLs.
+- Strengthen the live HTTP service integration test with a forced proxy environment, direct loopback health checks, and server startup diagnostics.

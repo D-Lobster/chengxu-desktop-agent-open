@@ -8,9 +8,12 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
+from unittest.mock import patch
 
 from client import rpc
+
+LOCAL_OPENER = build_opener(ProxyHandler({}))
 
 
 DEV = Path(__file__).resolve().parent
@@ -32,6 +35,16 @@ def tool_result(response):
 
 class LiveMCPServiceTests(unittest.TestCase):
     def setUp(self):
+        self.proxy_env_patch = patch.dict(os.environ, {
+            "HTTP_PROXY": "http://127.0.0.1:9",
+            "HTTPS_PROXY": "http://127.0.0.1:9",
+            "ALL_PROXY": "socks5://127.0.0.1:9",
+            "NO_PROXY": "",
+            "no_proxy": "",
+        })
+        self.proxy_env_patch.start()
+        self.addCleanup(self.proxy_env_patch.stop)
+
         secret_dir = DEV / "local-secrets"
         required_secrets = [
             secret_dir / "relay.cmd",
@@ -69,15 +82,17 @@ class LiveMCPServiceTests(unittest.TestCase):
         (self.workspace / "hello.txt").write_text("MCP_LIVE_OK", encoding="utf-8")
         self.processes = []
 
-        server = subprocess.Popen(
-            [sys.executable, str(DEV / "mcp_server.py"), "--port", str(self.port)],
-            cwd=DEV,
-            env={**os.environ, **relay_env},
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
-        )
+        self.server_log_path = self.workspace / "mcp_server.log"
+        with self.server_log_path.open("w", encoding="utf-8") as server_log:
+            server = subprocess.Popen(
+                [sys.executable, str(DEV / "mcp_server.py"), "--port", str(self.port)],
+                cwd=DEV,
+                env={**os.environ, **relay_env},
+                stdin=subprocess.DEVNULL,
+                stdout=server_log,
+                stderr=subprocess.STDOUT,
+                creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+            )
         self.processes.append(server)
 
         agent_local_appdata = self.workspace / "localappdata"
@@ -107,18 +122,28 @@ class LiveMCPServiceTests(unittest.TestCase):
         )
         self.processes.append(agent)
 
-        deadline = time.monotonic() + 12
+        deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             if server.poll() is not None or agent.poll() is not None:
                 self.fail("MCP server or Agent exited during startup")
             try:
-                with urlopen(self.base + "/healthz", timeout=1) as response:
+                with LOCAL_OPENER.open(self.base + "/healthz", timeout=1) as response:
                     if response.status == 200:
                         break
             except OSError:
                 time.sleep(0.1)
         else:
-            self.fail("HTTP MCP service health check timed out")
+            server_log = self.server_log_path.read_text(encoding="utf-8", errors="replace")[-2000:]
+            proxy_names = [
+                name for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
+                if os.environ.get(name)
+            ]
+            self.fail(
+                "HTTP MCP service health check timed out; "
+                f"server_pid={server.pid}, server_exit={server.poll()}, "
+                f"agent_pid={agent.pid}, agent_exit={agent.poll()}, "
+                f"proxy_env_present={proxy_names}, server_log_tail={server_log!r}"
+            )
 
         initialized = rpc(
             self.base,

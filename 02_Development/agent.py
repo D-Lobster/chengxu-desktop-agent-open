@@ -20,7 +20,7 @@ import time
 import uuid
 from pathlib import Path, PureWindowsPath
 from urllib.parse import urlsplit
-from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 
 from task_manager import BackgroundTaskManager
 from workstation_store import WorkstationStore
@@ -32,7 +32,15 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 OPENER = build_opener(NoRedirect())
+LOCAL_OPENER = build_opener(ProxyHandler({}), NoRedirect())
 MAX_WRITE_BYTES = 128 * 1024
+
+
+def opener_for_url(url):
+    host = urlsplit(url).hostname
+    if host in ("127.0.0.1", "localhost", "::1"):
+        return LOCAL_OPENER
+    return OPENER
 
 
 def execute_readonly_git_chain(command, workspace, timeout_seconds):
@@ -948,7 +956,7 @@ def post(base, token, route, payload):
         },
         method="POST",
     )
-    with OPENER.open(request, timeout=10) as response:
+    with opener_for_url(base).open(request, timeout=10) as response:
         return json.loads(response.read())
 
 

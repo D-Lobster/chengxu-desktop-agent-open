@@ -4,7 +4,7 @@ import json
 import os
 from urllib.parse import urlsplit
 from urllib.request import Request
-from agent import OPENER
+from agent import opener_for_url
 
 
 def rpc(base, token, method, params=None):
@@ -23,7 +23,7 @@ def rpc(base, token, method, params=None):
         },
         method="POST",
     )
-    with OPENER.open(request, timeout=360) as response:
+    with opener_for_url(base).open(request, timeout=360) as response:
         return json.loads(response.read())
 
 
