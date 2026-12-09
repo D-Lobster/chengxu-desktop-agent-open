@@ -31,3 +31,5 @@
 - Document Platform Organization and ChatGPT Workspace association, Tunnel ID, Runtime API Key permissions, correct full tunnel-client downloads, per-platform install, ChatGPT custom MCP creation, verification and troubleshooting.
 - Prompt for the first Windows Runtime API Key in the visible Chengxu Manager before launching the Tunnel child process hidden; persist it with DPAPI CurrentUser.
 - Add a Windows PowerShell parser check to cross-platform CI.
+
+- Clarify that GitHub source is open source while Secure MCP Tunnel connections are private to each user's ChatGPT Workspace; document the current full-client CLI quickstart command.

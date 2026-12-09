@@ -42,6 +42,8 @@ ChatGPT Web                 |                  本机电脑
 - Chengxu 是本机 MCP 服务和研发执行器。
 - ChatGPT 插件是 ChatGPT Web 中保存的连接入口。
 - 本机 MCP 不需要开放公网入站端口；`tunnel-client` 主动通过 HTTPS 连接 OpenAI。
+
+**开源与插件发布是两回事：**GitHub 上公开的是 Chengxu 源码。通过 Secure MCP Tunnel 创建的是你自己 ChatGPT Workspace 内的私有自定义 MCP 连接，不会自动发布到 GPT Store 或公共插件目录。每个使用者都要用自己的 OpenAI Platform 权限创建 Tunnel，再在自己的 ChatGPT Workspace 添加连接。
 - **Windows 和 Mac 是两个独立部署。**如果两台电脑都要接入，创建两个 Tunnel ID、两把 Runtime API Key、两个 ChatGPT 插件。
 
 如果只想连接 Windows，只做 Windows 章节即可；只连接 Mac，只做 Mac 章节即可。
@@ -303,6 +305,7 @@ $client = Get-ChildItem "$env:USERPROFILE\Downloads" -Filter tunnel-client.exe -
 if (-not $client) { throw "Extracted tunnel-client.exe was not found under Downloads." }
 Copy-Item $client.FullName ".\tools\tunnel-client\tunnel-client.exe"
 .\tools\tunnel-client\tunnel-client.exe --version
+.\tools\tunnel-client\tunnel-client.exe help quickstart
 ```
 
 如果解压目录中还包含 cloudflared、许可证或其他文件，本项目当前不要求将它们放进 Chengxu 仓库。只需要将完整客户端 `tunnel-client.exe` 放在指定路径。
@@ -480,6 +483,7 @@ macOS 使用 OpenAI 官方 Homebrew 安装方式：
 ```zsh
 brew install openai/tools/tunnel-client
 tunnel-client --version
+tunnel-client help quickstart
 ```
 
 建议使用 Homebrew，不要直接下载 ZIP 后绕过 macOS Gatekeeper。

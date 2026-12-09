@@ -12,7 +12,7 @@
 
 1. **Chengxu Desktop Agent**：运行在你的 Windows 或 Mac 上，实际访问本机文件和执行任务。
 2. **OpenAI Secure MCP Tunnel**：运行在同一台电脑上的官方连接客户端，主动通过 HTTPS 连接 OpenAI，不需要把本机 MCP 服务暴露到公网。
-3. **ChatGPT 自定义 MCP 插件**：在 ChatGPT Web 中创建的连接入口，选择对应的 Tunnel 后即可调用本机工具。
+3. **ChatGPT 自定义 MCP 插件**：在 ChatGPT Web 中创建的私有连接入口，选择对应的 Tunnel 后即可调用本机工具。它不会自动发布到 GPT Store 或公共插件目录；每个使用者都要在自己的 Workspace 创建连接。
 
 ```text
 ChatGPT Web
