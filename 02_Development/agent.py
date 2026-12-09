@@ -31,15 +31,18 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-OPENER = build_opener(NoRedirect())
+OPENER = None
 LOCAL_OPENER = build_opener(ProxyHandler({}), NoRedirect())
 MAX_WRITE_BYTES = 128 * 1024
 
 
 def opener_for_url(url):
+    global OPENER
     host = urlsplit(url).hostname
     if host in ("127.0.0.1", "localhost", "::1"):
         return LOCAL_OPENER
+    if OPENER is None:
+        OPENER = build_opener(NoRedirect())
     return OPENER
 
 
