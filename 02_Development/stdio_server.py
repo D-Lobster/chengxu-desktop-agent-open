@@ -155,7 +155,7 @@ def handle_message(payload, agent):
             "_meta": {
                 "io.modelcontextprotocol/serverInfo": {
                     "name": "Chengxu Desktop Agent",
-                    "version": "0.6.0",
+                    "version": "0.8.3",
                 }
             },
             "instructions": _server_instructions(),
@@ -172,7 +172,7 @@ def handle_message(payload, agent):
             "capabilities": {"tools": {"listChanged": False}},
             "serverInfo": {
                 "name": "Chengxu Desktop Agent",
-                "version": "0.6.0",
+                "version": "0.8.3",
             },
             "instructions": _server_instructions(),
         })

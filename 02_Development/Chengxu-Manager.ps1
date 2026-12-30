@@ -4,6 +4,7 @@ $python = (py -3 -c "import sys; print(sys.executable)" 2>$null | Select-Object 
 if (!$python -or !(Test-Path $python)) { throw "Python 3 not found." }
 $pythonw = Join-Path (Split-Path -Parent $python) "pythonw.exe"
 if (!(Test-Path $pythonw)) { throw "pythonw.exe not found." }
+. (Join-Path $base 'Chengxu-Proxy.ps1')
 $logs = Join-Path $base "logs"
 New-Item -ItemType Directory -Path $logs -Force | Out-Null
 $managerLog = Join-Path $logs "manager.log"
@@ -144,15 +145,16 @@ function StartTunnel {
     $script = Join-Path $base "Start-Chengxu-Tunnel.ps1"
     $out = Join-Path $logs "tunnel.stdout.log"
     $err = Join-Path $logs "tunnel.stderr.log"
-    Start-Process -FilePath $ps -ArgumentList @("-NoLogo","-NoProfile","-ExecutionPolicy","Bypass","-File",$script) -WorkingDirectory $base -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err | Out-Null
+    $tunnelChild = Start-Process -PassThru -FilePath $ps -ArgumentList @("-NoLogo","-NoProfile","-ExecutionPolicy","Bypass","-File",('"' + $script + '"')) -WorkingDirectory $base -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err
     $ready = $false
     for ($i=0; $i -lt 30; $i++) {
         if ((TunnelProc) -and (HttpOk "http://127.0.0.1:8088/healthz")) { $ready = $true; break }
+        if ($tunnelChild.HasExited) { break }
         Start-Sleep -Seconds 1
     }
     if (!$ready) {
-        $detail = if (Test-Path $err) { Get-Content $err -Tail 12 | Out-String } else { "No stderr log." }
-        throw "Tunnel failed readiness check: $detail"
+        $detail = Get-Content -LiteralPath $err,$out -Tail 30 -ErrorAction SilentlyContinue | Out-String
+        throw ("Tunnel failed readiness check: " + (Get-CxTunnelFailure $detail) + (Get-CxTunnelRoute))
     }
     Log "Tunnel started."
 }
@@ -168,7 +170,7 @@ try {
     while ($true) {
         Clear-Host
         Write-Host "============================================" -ForegroundColor Cyan
-        Write-Host "       CHENGXU SERVICE MANAGER" -ForegroundColor Cyan
+        Write-Host "       CHENGXU SERVICE MANAGER v0.8.3" -ForegroundColor Cyan
         Write-Host "============================================" -ForegroundColor Cyan
         $relayState = if (HttpOk "http://127.0.0.1:8765/healthz") { "ONLINE" } else { "OFFLINE" }
         $agentState = if (!(AgentProc)) { "OFFLINE" } elseif (AgentProcStale) { "STALE - RESTARTING" } else { "ONLINE" }
@@ -176,7 +178,7 @@ try {
         $consoleState = if ((ConsoleProc) -and (HttpOk "http://127.0.0.1:8090/")) { "ONLINE" } else { "OFFLINE" }
         Write-Host ("Relay   : " + $relayState)
         Write-Host ("Agent A : " + $agentState)
-        Write-Host ("Tunnel  : " + $tunnelState)
+        Write-Host ("Tunnel  : " + $tunnelState + (Get-CxTunnelRoute))
         Write-Host ("Console : " + $consoleState + "  http://127.0.0.1:8090/")
         Write-Host ""
         Write-Host "[R] Refresh  [L] Logs  [1] Restart Relay  [2] Restart Agent  [3] Restart Tunnel  [A] Restart All  [Q] Quit"

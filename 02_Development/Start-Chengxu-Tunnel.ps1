@@ -1,3 +1,4 @@
+param([switch]$DoctorOnly)
 $ErrorActionPreference = "Stop"
 $base = Split-Path -Parent $MyInvocation.MyCommand.Path
 $exe = Join-Path $base "..\tools\tunnel-client\tunnel-client.exe"
@@ -27,13 +28,8 @@ $env:CHENGXU_MCP_AUTHORIZATION = "Bearer $clientToken"
 $clientToken = $null
 
 $env:TUNNEL_CLIENT_PROFILE_DIR = $profileDir
-# Optional local outbound proxy. Set CHENGXU_HTTPS_PROXY when required by your network.
-if ($env:CHENGXU_HTTPS_PROXY) {
-    $env:HTTPS_PROXY = $env:CHENGXU_HTTPS_PROXY
-    $env:HTTP_PROXY = $env:CHENGXU_HTTPS_PROXY
-    $env:https_proxy = $env:HTTPS_PROXY
-    $env:http_proxy = $env:HTTPS_PROXY
-}
+. (Join-Path $base 'Chengxu-Proxy.ps1')
+Initialize-CxTunnelProxy
 
 Write-Host "Chengxu Secure MCP Tunnel" -ForegroundColor Cyan
 Write-Host "Profile: $profileName"
@@ -53,6 +49,7 @@ try {
         $apiKeySecure = ConvertTo-SecureString -String $encrypted
     }
     else {
+        if ($DoctorOnly) { throw "Configure Runtime API Key before diagnostics." }
         Write-Host "First-time setup: enter the Runtime API Key once." -ForegroundColor Yellow
         $apiKeySecure = Read-Host "OpenAI Runtime API Key (Tunnels Read + Use)" -AsSecureString
         if ($null -eq $apiKeySecure -or $apiKeySecure.Length -eq 0) {
@@ -78,13 +75,16 @@ finally {
 
 try {
     Write-Host "Checking profile and permissions..." -ForegroundColor Cyan
-    & $exe doctor --profile $profileName --explain
+    $doctorOptions = @()
+    if ($DoctorOnly) { $doctorOptions = @('--health.listen-addr','127.0.0.1:0') }
+    & $exe doctor --profile $profileName --explain @doctorOptions
     $doctorExit = $LASTEXITCODE
     if ($doctorExit -ne 0) {
         Write-Warning "Tunnel doctor failed. Check the diagnostic output above."
         throw "Tunnel doctor failed; runtime not started."
     }
 
+    if ($DoctorOnly) { Write-Host "Tunnel diagnostics passed."; return }
     Write-Host "Starting tunnel. Keep this window open." -ForegroundColor Green
     & $exe run --profile $profileName
     exit $LASTEXITCODE

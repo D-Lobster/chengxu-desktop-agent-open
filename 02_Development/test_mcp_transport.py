@@ -98,7 +98,7 @@ class MCPTransportTests(unittest.TestCase):
         })
         self.assertEqual(status, 200)
         self.assertEqual(response["result"]["protocolVersion"], "2025-03-26")
-        self.assertEqual(response["result"]["serverInfo"]["version"], "0.6.0")
+        self.assertEqual(response["result"]["serverInfo"]["version"], "0.8.3")
         self.assertIn("application/json", headers.get("Content-Type", ""))
 
         status, _, response = self.post({
@@ -132,7 +132,7 @@ class MCPTransportTests(unittest.TestCase):
         result = response["result"]
         self.assertEqual(result["resultType"], "complete")
         self.assertIn("2026-07-28", result["supportedVersions"])
-        self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"]["version"], "0.6.0")
+        self.assertEqual(result["_meta"]["io.modelcontextprotocol/serverInfo"]["version"], "0.8.3")
         self.assertEqual(result["cacheScope"], "private")
 
     def test_03_modern_tools_list_and_call(self):

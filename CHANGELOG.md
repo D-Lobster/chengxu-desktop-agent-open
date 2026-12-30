@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.3 | Windows Tunnel
+
+Windows 启动时依次采用 CHENGXU_HTTPS_PROXY、进程 HTTPS_PROXY / HTTP_PROXY、Windows 手动系统代理、直连。仅配置一个协议时同时用于 HTTP 和 HTTPS。支持 HTTP(S) 代理和按协议分开的地址。PAC 脚本及 WPAD 不自动解析，请指定 CHENGXU_HTTPS_PROXY。保留 NO_PROXY 并补充 localhost、127.0.0.1、::1。仅在 Tunnel 子进程中生效。
+
+升级时一起更新 Chengxu-Manager.ps1、Start-Chengxu-Tunnel.ps1 和 Chengxu-Proxy.ps1。已运行的连接保持原路径，计划维护时重启 Manager 和 Tunnel 生效。Manager 显示 HTTPS 路径，连接前检查代理端口。失败时检查代理、网络超时、API Key 权限或 Tunnel ID。配置代理不可达时不会自动改为直连。可在独立 PowerShell 进程运行 powershell.exe -NoProfile -File .\02_Development\Start-Chengxu-Tunnel.ps1 -DoctorOnly 验证已有配置，不启动第二条隧道。
+
 ## Development snapshot
 
 - Cross-platform Windows/macOS Agent and MCP Relay.

@@ -141,7 +141,7 @@ class Integration(unittest.TestCase):
             self.ct,
             "initialize",
         )["result"]
-        self.assertEqual(initialized["serverInfo"]["version"], "0.6.0")
+        self.assertEqual(initialized["serverInfo"]["version"], "0.8.3")
         self.assertEqual(len(rpc(self.base, self.ct, "tools/list")["result"]["tools"]), 22)
 
         for args in (

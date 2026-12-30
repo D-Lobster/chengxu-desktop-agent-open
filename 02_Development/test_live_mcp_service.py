@@ -155,7 +155,7 @@ class LiveMCPServiceTests(unittest.TestCase):
                 "clientInfo": {"name": "live-mcp-test", "version": "1.0"},
             },
         )
-        self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.6.0")
+        self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.8.3")
 
         deadline = time.monotonic() + 12
         while time.monotonic() < deadline:

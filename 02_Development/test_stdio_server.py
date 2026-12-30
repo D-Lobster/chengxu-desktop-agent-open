@@ -47,7 +47,7 @@ class StdioMCPTests(unittest.TestCase):
              "clientInfo": {"name": "legacy", "version": "1"}},
         )
         self.assertEqual(initialized["result"]["protocolVersion"], "2025-03-26")
-        self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.6.0")
+        self.assertEqual(initialized["result"]["serverInfo"]["version"], "0.8.3")
 
     def test_01b_instructions_match_local_platform(self):
         with patch("stdio_server.sys.platform", "darwin"):

@@ -610,7 +610,7 @@ def validate_tool_arguments(name, args, schema):
 
 def make_handler(relay, agent_tokens, client_token):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "ChengxuMCP/0.6.0"
+        server_version = "ChengxuMCP/0.8.3"
 
         def send_json(self, status, obj=None):
             data = (
@@ -785,7 +785,7 @@ def make_handler(relay, agent_tokens, client_token):
                     "_meta": {
                         "io.modelcontextprotocol/serverInfo": {
                             "name": "Chengxu Desktop Agent",
-                            "version": "0.6.0",
+                            "version": "0.8.3",
                         }
                     },
                     "instructions": (
@@ -809,7 +809,7 @@ def make_handler(relay, agent_tokens, client_token):
                     "capabilities": {"tools": {"listChanged": False}},
                     "serverInfo": {
                         "name": "Chengxu Desktop Agent",
-                        "version": "0.6.0",
+                        "version": "0.8.3",
                     },
                     "instructions": (
                         "Chengxu provides authenticated Windows device access. "
@@ -859,7 +859,7 @@ def make_handler(relay, agent_tokens, client_token):
                 return self._mcp_response(200, {
                     "ok": True,
                     "service": "chengxu-mcp",
-                    "version": "0.6.0",
+                    "version": "0.8.3",
                 })
             if self.path == "/mcp":
                 if not self.auth(client_token):
